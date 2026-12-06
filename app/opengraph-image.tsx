@@ -1,18 +1,27 @@
 import { ImageResponse } from "next/og";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { siteConfig } from "@/lib/site";
 
 export const alt = `${siteConfig.name} — ${siteConfig.tagline}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const logoBytes = await readFile(
-  join(process.cwd(), "public/images/gcerf-official-logo.jpg"),
-);
-const logoSrc = `data:image/jpeg;base64,${logoBytes.toString("base64")}`;
+export default async function OpengraphImage() {
+  let logoSrc: string | undefined;
 
-export default function OpengraphImage() {
+  try {
+    const response = await fetch(
+      new URL("/images/gcerf-official-logo.jpg", siteConfig.url),
+    );
+    if (response.ok) {
+      const logoBytes = Buffer.from(await response.arrayBuffer());
+      const mimeType =
+        response.headers.get("content-type")?.split(";")[0] ?? "image/jpeg";
+      logoSrc = `data:${mimeType};base64,${logoBytes.toString("base64")}`;
+    }
+  } catch {
+    // Keep social previews available even if the logo asset cannot be fetched.
+  }
+
   return new ImageResponse(
     (
       <div
@@ -36,15 +45,28 @@ export default function OpengraphImage() {
             overflow: "hidden",
           }}
         >
-          {/* ImageResponse requires a native img element for embedded local assets. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={logoSrc}
-            alt={siteConfig.name}
-            width={680}
-            height={680}
-            style={{ width: 680, height: 680, objectFit: "cover", transform: "scale(1.5)" }}
-          />
+          {logoSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoSrc}
+              alt={siteConfig.name}
+              width={680}
+              height={680}
+              style={{ width: 680, height: 680, objectFit: "cover", transform: "scale(1.5)" }}
+            />
+          ) : (
+            <div
+              style={{
+                color: "#0d321f",
+                fontSize: 44,
+                fontWeight: 700,
+                textAlign: "center",
+                padding: 48,
+              }}
+            >
+              {siteConfig.name}
+            </div>
+          )}
         </div>
       </div>
     ),
